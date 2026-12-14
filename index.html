@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cuestionario de Abasto por servicio</title>
+<meta name="claude:search" content="Incluye buscador del catálogo de insumos con filtro por grupo terapéutico y criticidad. Formulario de captura del Cuestionario de Abasto (supervisión territorial) para seis servicios hospitalarios: Urgencias, Quirófanos, Tococirugía y las tres terapias intensivas. Cada servicio llena desabasto, faltantes, surtimiento, diferimientos, insumos de emergencia y frecuencia de surtido; la página calcula los porcentajes y exporta un Excel con hojas Cuestionarios y Faltantes.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f2ef,#161413);--pn:light-dark(#fff,#211e1c);--ink:light-dark(#1c1a19,#eeeae6);--mut:light-dark(#6b645e,#a59d96);--ln:light-dark(#d9d4ce,#3a3532);--ac:light-dark(#9f2241,#e0738f);--acs:light-dark(#f6e8ec,#3a1f27);--ok:light-dark(#2f6b3a,#8fd19c);--oks:light-dark(#e6f1e7,#1e3322);--warn:light-dark(#9a5b00,#f0b45a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0}
+input,select,textarea,button{font:inherit;font-size:16px;color:inherit}
+input,select,textarea{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--ln);border-radius:8px;background:var(--pn)}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+button{min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--ln);background:var(--pn);cursor:pointer;font-weight:600}
+button.pri{background:var(--ac);border-color:var(--ac);color:#fff}
+label{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--ac);color:#fff;padding:28px 0 22px}
+header h1{font-size:clamp(26px,4vw,40px)}
+header p{margin:6px 0 0;opacity:.9}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:18px}
+.meta label{color:#fff;opacity:.9}
+.meta input,.meta select{background:#fff;color:#1c1a19;border-color:#fff}
+</style>
+<header>
+<div class="wrap">
+<h1>Hospital General Reynosa “Dr. José María Cantú Garza”</h1>
+<p>TSIMB001260 · Reynosa, Tamaulipas · Cuestionario de Abasto (Herramienta de Supervisión Territorial del Abasto)</p>
+<div class="meta">
+<div><label for="fecha">Fecha de la visita</label><input type="date" id="fecha"></div>
+<div><label for="superv">Persona supervisora</label><input id="superv" autocomplete="off"></div>
+<div><label for="capturo">Capturó</label><input id="capturo" autocomplete="name"></div>
+<div><label for="rol">Rol de la cuenta</label><select id="rol"><option>Supervisor territorial</option><option>Monitor central</option><option>Responsable del hospital</option></select></div>
+</div>
+</div>
+</header>
+
+<style>
+.svc{padding-block:24px}
+.svc-top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.svc-top strong{font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.card{display:flex;gap:14px;align-items:center;text-align:start;padding:16px 18px;border:1.5px dashed var(--ln);border-radius:12px;background:var(--pn);min-height:76px;width:100%}
+.card b{display:block;font-size:18px}
+.card small{color:var(--mut);font-size:14px;font-weight:400}
+.card .ic{font-size:26px;color:var(--mut);width:26px;text-align:center}
+.card.on{border-style:solid;border-color:var(--ac);background:var(--acs)}
+.card.done{border-style:solid;border-color:var(--ok)}
+.card.done small{color:var(--ok)}
+.card.draft small{color:var(--warn)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+#msg{margin-top:10px;color:var(--mut);font-size:14px;min-height:20px}
+</style>
+<section class="svc wrap">
+<div class="svc-top">
+<strong id="count">0 de 6 servicios con cuestionario</strong>
+<div class="acts">
+<button id="exp" class="pri">Descargar Excel</button>
+<button id="imp">Importar Excel</button>
+<input type="file" id="impf" accept=".xlsx" hidden>
+</div>
+</div>
+<div class="grid" id="cards"></div>
+<div id="msg"></div>
+</section>
+
+<style>
+#form{padding-bottom:60px}
+.blk{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:18px;margin-bottom:14px}
+.blk h3{font-size:19px;margin-bottom:4px}
+.blk .q{color:var(--mut);font-size:15px;margin:0 0 12px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;align-items:end}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts label{display:flex;align-items:center;gap:8px;margin:0;padding:8px 14px;min-height:44px;border:1px solid var(--ln);border-radius:999px;color:var(--ink);cursor:pointer;font-size:15px}
+.opts input{width:auto;min-height:0}
+.opts label:has(input:checked){border-color:var(--ac);background:var(--acs);font-weight:600}
+.calc{font-weight:700;font-size:20px;padding:8px 0;min-height:44px}
+.calc small{display:block;font-size:13px;color:var(--mut);font-weight:400}
+.err{color:var(--ac);font-size:14px;margin-top:6px}
+table{width:100%;border-collapse:collapse}
+th{background:var(--acs);text-align:start;font-size:13px;font-weight:600;padding:6px;border:1px solid var(--ln)}
+td{border:1px solid var(--ln);padding:4px;vertical-align:top}
+td input{min-height:40px;padding:6px}
+.scroll{overflow-x:auto}
+.ft{min-width:960px}
+.desc{font-size:12px;color:var(--mut);margin-top:2px}
+.ttl{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between;margin:8px 0 14px}
+.ttl h2{font-size:clamp(24px,3.5vw,34px)}
+.cb{position:relative}
+#lista{position:fixed;z-index:20;background:var(--pn);border:1px solid var(--ln);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);overflow-y:auto;font-size:14px}
+#lista .lh{padding:6px 12px;color:var(--mut);font-size:12px;border-bottom:1px solid var(--ln)}
+#lista .opt{padding:8px 12px;cursor:pointer;border-bottom:1px solid var(--ln)}
+#lista .opt div{font-size:12.5px;line-height:1.35;margin-top:2px}#lista .opt small{color:var(--mut);font-size:12px}
+#lista .opt:hover,#lista .opt.act{background:var(--acs)}
+.crit{font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.c-Extrema{color:var(--ac)}.c-Alta{color:var(--warn)}.c-Media{color:var(--mut)}
+.save{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--ln);padding:12px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.hide{display:none}
+@media(max-width:600px){table{font-size:13px}}
+</style>
+<section class="wrap" id="form"></section>
+
+<script>
+window.CATI=null;
+{
+/* ===== Conexión con Google Sheets: pegue aquí la URL de la aplicación web de Apps Script (termina en /exec) ===== */
+const API="";
+const SERV=["Urgencias","Quirófanos","Tococirugía","Terapia intensiva de adultos","Terapia intensiva pediátrica","Terapia intensiva neonatal"];
+const HOSP={ent:"Tamaulipas",mun:"REYNOSA",clues:"TSIMB001260",est:"HOSPITAL GENERAL REYNOSA DR. JOSÉ MARÍA CANTÚ GARZA"};
+const Q1=["No","Sí, medicamentos","Sí, material de curación","Sí, ambos"];
+const FREQ=["Diariamente (de lunes a domingo, incluyendo al menos un día de fin de semana)","Diariamente (solo lunes a viernes)","3 días a la semana","2 días a la semana","1 día a la semana","Otro"];
+const EVT=[["cir","Cirugías"],["dia","Sesiones de Diálisis"],["hem","Sesiones de hemodiálisis"],["qui","Aplicaciones de quimioterapia"],["pro","Procedimientos diagnósticos y terapéuticos"]];
+const KITS=[["cr","Carro de Reanimación"],["ceo","Caja de Emergencia Obstétrica"],["cci","Caja de Código Infarto"]];
+const KNOTE={cr:"Revisar en todos los servicios",ceo:"Revisar en Urgencias, Toco, Quirófano, Hospitalización GO y Terapias Intensivas de Adultos",cci:"Revisar en servicio de Urgencias"};
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const nowStr=()=>{const d=new Date();return today()+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
+const uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
+const num=v=>v===""||v==null?null:Number(v);
+const pct=(b,a)=>a>0&&b!=null?b/a:null;
+const fmt=p=>p==null?"—":(p*100).toFixed(1).replace(/\.0$/,"")+" %";
+let CAT=window.CATI||[];const catBy={};const idx=()=>CAT.forEach(c=>{catBy[c[0]]=c;c.k=norm(c[0]+" "+c[1]+" "+c[2])});
+function norm(t){return String(t).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()}
+const GRP={M:[],C:[]};const grp=()=>{GRP.M=[...new Set(CAT.filter(c=>c[3]==="M").map(c=>c[4]))];GRP.C=[...new Set(CAT.filter(c=>c[3]==="C").map(c=>c[4]))];const k=s=>{const m=s.match(/^Grupo (\d+)/);return m?+m[1]:99};GRP.M.sort((a,b)=>k(a)-k(b)||a.localeCompare(b))};
+if(CAT.length){idx();grp()}else fetch("catalogo.json").then(r=>r.json()).then(a=>{CAT=a;idx();grp();if(cur)renderForm()}).catch(()=>{});
+
+let recs={};let cur=null;let db=null;
+const LS="hgr-abasto-v1";
+function lsLoad(){try{recs=JSON.parse(localStorage.getItem(LS)||"{}")}catch(e){recs={}}}
+function lsSave(){try{localStorage.setItem(LS,JSON.stringify(recs))}catch(e){}}
+function prefs(){try{const p=JSON.parse(localStorage.getItem(LS+"-p")||"{}");["superv","capturo","rol"].forEach(k=>{if(p[k])$("#"+k).value=p[k]})}catch(e){}}
+function savePrefs(){try{localStorage.setItem(LS+"-p",JSON.stringify({superv:$("#superv").value,capturo:$("#capturo").value,rol:$("#rol").value}))}catch(e){}}
+function msg(t){$("#msg").textContent=t}
+
+const recFor=s=>Object.values(recs).find(r=>r.servicio===s&&r.fecha===$("#fecha").value);
+
+function renderCards(){
+  let n=0;
+  $("#cards").innerHTML=SERV.map((s,i)=>{const r=recFor(s);const st=r?(r.completo?"done":"draft"):"";if(r&&r.completo)n++;
+    return `<button class="card ${st} ${cur===s?"on":""}" data-i="${i}"><span class="ic">${r?(r.completo?"✓":"✎"):"+"}</span><span><b>${esc(s)}</b><small>${r?(r.completo?"Completo":"Borrador"):"Pendiente"}</small></span></button>`}).join("");
+  $("#count").textContent=`${n} de 6 servicios con cuestionario · ${$("#fecha").value||"sin fecha"}`;
+}
+
+function radios(name,opts,val){return `<div class="opts">${opts.map(o=>`<label><input type="radio" name="${name}" value="${esc(o)}" ${val===o?"checked":""}>${esc(o)}</label>`).join("")}</div>`}
+function inp(id,lab,val,type="number"){return `<div><label for="${id}">${lab}</label><input id="${id}" type="${type}" ${type==="number"?'min="0" step="1" inputmode="numeric"':""} value="${esc(val??"")}"></div>`}
+
+function blank(s){return {id:uid(),servicio:s,fecha:$("#fecha").value,q1:"",falt:[],med:{},mat:{},q4:"",evt:{},kits:{},f7:"",f7o:"",f8:"",f8o:"",resp:"",registrado:null,correccion:null,completo:false}}
+
+function faltRows(r,g,lab){
+  const rows=[];for(let i=1;i<=5;i++){const f=r.falt.find(x=>x.g===g&&x.n===i)||{};
+  rows.push(`<tr data-g="${g}" data-n="${i}"><td>${lab} ${i}</td>
+  <td class="cb"><input class="f-nom" role="combobox" aria-expanded="false" autocomplete="off" maxlength="300" value="${esc(f.nom)}" placeholder="Elija del listado o escriba nombre o clave" aria-label="Nombre del insumo, ${lab} ${i}"><div class="desc">${esc(f.desc)}${catBy[f.cla]?` <span class="crit c-${esc(catBy[f.cla][5])}">${esc(catBy[f.cla][5])}</span>`:""}</div></td>
+  <td><input class="f-cla" value="${esc(f.cla)}"></td>
+  <td><input class="f-uni" value="${esc(f.uni)}"></td>
+  <td><select class="f-tip"><option value=""></option>${["esencial","especialidad"].map(t=>`<option ${f.tip===t?"selected":""}>${t}</option>`).join("")}</select></td>
+  <td><input class="f-can" type="number" min="0" inputmode="numeric" value="${esc(f.can)}"></td>
+  <td><input class="f-dia" type="number" min="0" inputmode="numeric" value="${esc(f.dia)}"></td>
+  <td><select class="f-sol"><option ${f.sol!=="Sí"?"selected":""}>No</option><option ${f.sol==="Sí"?"selected":""}>Sí</option></select></td></tr>`)}
+  return rows.join("");
+}
+
+function renderForm(){
+  const s=cur;if(!s){$("#form").innerHTML="";return}
+  const r=recFor(s)||blank(s);
+  const sur=(k,t)=>`<div class="blk"><h3>3. Surtimiento: ${t}</h3><p class="q">¿Cuál fue el porcentaje de surtimiento del total de claves solicitadas por el servicio el día de hoy?</p>
+   <div class="row">${inp(k+"A","(A) Claves solicitadas",r[k].A)}${inp(k+"B","(B) Claves surtidas",r[k].B)}<div class="calc" id="${k}C"></div>${inp(k+"D","(D) Claves con surtimiento completo",r[k].D)}<div class="calc" id="${k}E"></div>${inp(k+"F","(F) Claves surtidas por debajo del 50 %",r[k].F)}</div><div class="err" id="${k}err"></div></div>`;
+  $("#form").innerHTML=`
+  <div class="ttl"><h2>${esc(s)}</h2><span style="color:var(--mut)">Fecha ${esc($("#fecha").value)}${r.registrado?" · registrado "+esc(r.registrado):""}</span></div>
+  <div class="blk"><h3>Responsable del servicio</h3><div class="row"><div><label for="resp">Nombre y cargo</label><input id="resp" value="${esc(r.resp)}"></div></div></div>
+  <div class="blk"><h3>1. Desabasto</h3><p class="q">¿Actualmente existe desabasto de medicamentos o material de curación prioritarios que el servicio necesita para atender a las personas usuarias?</p>${radios("q1",Q1,r.q1)}</div>
+  <div class="blk" id="b2"><h3>2. Faltantes</h3><p class="q">Anotar las cinco claves faltantes prioritarias o críticas de material de curación y medicamentos. Priorizar aquellos para los cuales no existe sustitución. Escriba nombre o clave y elija del listado del catálogo de Insumos: se llenan clave, unidad y descripción. El tipo de clave (esencial o especialidad) no viene en el catálogo; selecciónelo si lo conoce.</p>
+   <div class="row" style="margin-bottom:12px"><div><label for="catM">Categoría · Medicamento</label><select id="catM"><option value="">Todas las categorías</option>${GRP.M.map(x=>`<option>${esc(x)}</option>`).join("")}</select></div><div><label for="catC">Categoría · Material</label><select id="catC"><option value="">Todas las categorías</option>${GRP.C.map(x=>`<option>${esc(x)}</option>`).join("")}</select></div></div>
+   ${CAT.length?"":'<p class="q">Cargando catálogo…</p>'}<div class="scroll"><table class="ft"><thead><tr><th>Grupo</th><th style="width:30%">Nombre del insumo</th><th>Clave</th><th>Unidad de medida</th><th>Tipo de clave</th><th>Cantidad requerida</th><th>Días en desabasto</th><th>Solicitud en Insumos</th></tr></thead>
+   <tbody>${faltRows(r,"M","Medicamento")}${faltRows(r,"C","Material")}</tbody></table></div>
+   </div>
+  ${sur("med","Medicamentos")}${sur("mat","Material de curación")}
+  <div class="blk"><h3>4. Diferimiento</h3><p class="q">¿El desabasto o abasto insuficiente provocó diferimiento o cancelación de la atención en el servicio el día de hoy?</p>${radios("q4",["Sí","No"],r.q4)}</div>
+  <div class="blk ${r.q4==="Sí"?"":"hide"}" id="b5"><h3>5. Eventos afectados</h3><p class="q">Si la respuesta es sí, indique el número de eventos afectados:</p><div class="row">${EVT.map(([k,l])=>inp("e_"+k,l,r.evt[k])).join("")}</div></div>
+  <div class="blk"><h3>6. Insumos de respuesta a emergencias</h3><p class="q">¿Qué porcentaje de abasto se tiene en los insumos de respuesta a emergencias? Deje vacío lo que no exista en el servicio.</p>
+   ${KITS.map(([k,l])=>{const v=r.kits[k]||{};return `<p class="q" style="margin:10px 0 4px"><b style="color:var(--ink)">${l}</b> · ${KNOTE[k]}</p><div class="row" style="margin-bottom:10px">${inp("k_"+k+"A",l+": (A) claves necesarias",v.A)}${inp("k_"+k+"B","(B) disponibles y suficientes",v.B)}<div class="calc" id="k_${k}P"></div></div>`}).join("")}<div class="err" id="kerr"></div></div>
+  <div class="blk"><h3>7. Frecuencia de surtimiento de medicamentos</h3>${radios("f7",FREQ,r.f7)}<div class="row ${r.f7==="Otro"?"":"hide"}" id="f7ow" style="margin-top:8px"><div><label for="f7o">Especifique</label><input id="f7o" value="${esc(r.f7o)}"></div></div></div>
+  <div class="blk"><h3>8. Frecuencia de surtimiento de material de curación</h3>${radios("f8",FREQ,r.f8)}<div class="row ${r.f8==="Otro"?"":"hide"}" id="f8ow" style="margin-top:8px"><div><label for="f8o">Especifique</label><input id="f8o" value="${esc(r.f8o)}"></div></div></div>
+  <div class="save"><button class="pri" id="sv">Guardar cuestionario</button><button id="dr">Guardar borrador</button><button id="cl">Cerrar</button>${recFor(s)?'<button id="del">Eliminar</button>':""}<span id="smsg" style="color:var(--mut);font-size:14px"></span></div>`;
+  calc();
+}
+
+function calc(){
+  for(const k of ["med","mat"]){const A=num($("#"+k+"A").value),B=num($("#"+k+"B").value),D=num($("#"+k+"D").value),F=num($("#"+k+"F").value);
+    $("#"+k+"C").innerHTML=`<small>(C) % surtimiento B/A</small>${fmt(pct(B,A))}`;$("#"+k+"E").innerHTML=`<small>(E) % surtimiento completo D/B</small>${fmt(pct(D,B))}`;
+    const e=[];if(A!=null&&B!=null&&B>A)e.push("B no puede ser mayor que A.");if(B!=null&&D!=null&&D>B)e.push("D no puede ser mayor que B.");if(B!=null&&F!=null&&F>B)e.push("F no puede ser mayor que B.");if(D!=null&&F!=null&&B!=null&&D+F>B)e.push("D + F no puede exceder B.");
+    $("#"+k+"err").textContent=e.join(" ")}
+  const ke=[];for(const [k,l] of KITS){const A=num($("#k_"+k+"A").value),B=num($("#k_"+k+"B").value);$("#k_"+k+"P").innerHTML=`<small>% de abasto</small>${fmt(pct(B,A))}`;if(A!=null&&B!=null&&B>A)ke.push(l+": B no puede ser mayor que A.")}
+  $("#kerr").textContent=ke.join(" ");
+}
+
+function rad(n){const x=document.querySelector(`input[name="${n}"]:checked`);return x?x.value:""}
+function collect(){
+  const r=JSON.parse(JSON.stringify(recFor(cur)||blank(cur)));
+  r.fecha=$("#fecha").value;r.resp=$("#resp").value.trim();r.q1=rad("q1");r.q4=rad("q4");r.f7=rad("f7");r.f8=rad("f8");r.f7o=$("#f7o").value.trim();r.f8o=$("#f8o").value.trim();
+  for(const k of ["med","mat"])r[k]={A:num($("#"+k+"A").value),B:num($("#"+k+"B").value),D:num($("#"+k+"D").value),F:num($("#"+k+"F").value)};
+  r.evt={};if(r.q4==="Sí")EVT.forEach(([k])=>r.evt[k]=num($("#e_"+k).value));
+  r.kits={};KITS.forEach(([k])=>r.kits[k]={A:num($("#k_"+k+"A").value),B:num($("#k_"+k+"B").value)});
+  r.falt=[...document.querySelectorAll("#b2 tbody tr")].map(tr=>{const g=tr.dataset.g,q=c=>tr.querySelector(c).value.trim();const cla=q(".f-cla");const c=catBy[cla];
+    return {g,n:+tr.dataset.n,nom:q(".f-nom"),cla,desc:c?c[2]:tr.querySelector(".desc").firstChild?.textContent?.trim()||"",uni:q(".f-uni"),tip:q(".f-tip"),can:num(q(".f-can")),dia:num(q(".f-dia")),sol:q(".f-sol")}}).filter(f=>f.nom||f.cla);
+  r.superv=$("#superv").value.trim();r.capturo=$("#capturo").value.trim();r.rol=$("#rol").value;
+  return r;
+}
+function validate(r){
+  const e=[];if(!r.fecha)e.push("fecha de la visita");if(!r.resp)e.push("responsable del servicio");if(!r.superv)e.push("persona supervisora");if(!r.capturo)e.push("quién capturó");
+  if(!r.q1)e.push("pregunta 1");if(r.q1&&r.q1!=="No"&&!r.falt.length)e.push("al menos un faltante en la pregunta 2");
+  for(const k of ["med","mat"])if(r[k].A==null||r[k].B==null||r[k].D==null||r[k].F==null)e.push("todos los campos de la pregunta 3 ("+(k==="med"?"medicamentos":"material")+")");
+  if(!r.q4)e.push("pregunta 4");if(r.q4==="Sí"&&!EVT.some(([k])=>r.evt[k]>0))e.push("al menos un evento afectado en la pregunta 5");
+  if(!r.f7||(r.f7==="Otro"&&!r.f7o))e.push("pregunta 7");if(!r.f8||(r.f8==="Otro"&&!r.f8o))e.push("pregunta 8");
+  if(document.querySelector("#form .err:not(:empty)"))e.push("corregir los valores marcados en rojo");
+  r.falt.forEach(f=>{if(f.can==null||f.dia==null)e.push(`cantidad y días de ${f.g==="M"?"Medicamento":"Material"} ${f.n}`)});
+  return e;
+}
+async function store(r,keep){
+  if(!keep){if(r.registrado)r.correccion=nowStr();else{r.registrado=nowStr();r.correccion=null}}
+  recs[r.id]=r;lsSave();
+  if(API){const ok=await api("guardar",r);if(!ok){r._pend=1;recs[r.id]=r;lsSave();msg("Sin conexión con la hoja: quedó guardado en este equipo y se enviará al volver a abrir la página.")}else if(r._pend){delete r._pend;lsSave()}}
+  if(db){try{await db.doc("cuestionarios/"+r.id).set(JSON.parse(JSON.stringify(r)))}catch(e){msg("No se pudo guardar en línea; quedó guardado en este navegador.")}}
+}
+async function save(full){
+  const r=collect();savePrefs();
+  if(full){const e=validate(r);if(e.length){$("#smsg").textContent="Falta: "+e.join("; ")+".";$("#smsg").style.color="var(--ac)";return}}
+  r.completo=full;await store(r);renderCards();renderForm();$("#smsg").textContent=(full?"Cuestionario guardado":"Borrador guardado")+(API?(recs[r.id]._pend?" en este equipo (pendiente de enviar a la hoja).":" y enviado a la hoja."):".");$("#smsg").style.color="var(--ok)";
+}
+
+$("#cards").addEventListener("click",e=>{const b=e.target.closest(".card");if(!b)return;cur=SERV[+b.dataset.i];renderCards();renderForm();$("#form").scrollIntoView({behavior:"smooth"})});
+$("#fecha").addEventListener("change",()=>{renderCards();renderForm()});
+["superv","capturo","rol"].forEach(k=>$("#"+k).addEventListener("change",savePrefs));
+$("#form").addEventListener("input",e=>{
+  const t=e.target;
+  if(t.classList.contains("f-nom"))openList(t);
+  if(t.classList.contains("f-cla")){const c=catBy[t.value.trim()];if(c)pick(t.closest("tr"),c);else t.closest("tr").querySelector(".desc").textContent=""}
+  if(t.name==="q4")$("#b5").classList.toggle("hide",t.value!=="Sí");
+  if(t.name==="f7")$("#f7ow").classList.toggle("hide",t.value!=="Otro");
+  if(t.name==="f8")$("#f8ow").classList.toggle("hide",t.value!=="Otro");
+  if(t.type==="number")calc();
+});
+$("#form").addEventListener("click",async e=>{
+  if(e.target.id==="sv")save(true);if(e.target.id==="dr")save(false);
+  if(e.target.id==="cl"){cur=null;renderCards();renderForm()}
+  if(e.target.id==="del"){if(e.target.dataset.ok){const r=recFor(cur);delete recs[r.id];lsSave();if(API)await api("eliminar",r);if(db){try{await db.doc("cuestionarios/"+r.id).delete()}catch(x){}}cur=null;renderCards();renderForm();msg("Cuestionario eliminado.")}else{e.target.dataset.ok=1;e.target.textContent="Confirmar eliminación"}}
+});
+
+/* ---------- buscador del catálogo ---------- */
+const box=document.createElement("div");box.id="lista";box.setAttribute("role","listbox");box.hidden=true;document.body.appendChild(box);
+let boxIn=null,boxRes=[],boxAct=-1;
+function pick(tr,c){tr.querySelector(".f-nom").value=c[1];tr.querySelector(".f-cla").value=c[0];tr.querySelector(".f-uni").value=c[6];if(c[7])tr.querySelector(".f-tip").value=c[7];
+  const d=tr.querySelector(".desc");d.textContent=c[2]+" ";const b=document.createElement("span");b.className="crit c-"+c[5];b.textContent=c[5];d.appendChild(b)}
+function openList(inp){
+  boxIn=inp;const g=inp.closest("tr").dataset.g;const cat=$("#cat"+g).value;const q=norm(inp.value.trim()).split(/\s+/).filter(Boolean);
+  const all=CAT.filter(c=>c[3]===g&&(!cat||c[4]===cat)&&q.every(w=>c.k.includes(w)));boxRes=all.slice(0,60);boxAct=-1;
+  if(!CAT.length){box.innerHTML='<div class="lh">Cargando catálogo…</div>'}
+  else box.innerHTML=`<div class="lh">${all.length} clave${all.length===1?"":"s"}${all.length>60?" · se muestran 60, escriba más para acotar":""}</div>`+boxRes.map((c,i)=>`<div class="opt" role="option" data-i="${i}"><b>${esc(c[1])}</b> <span class="crit c-${esc(c[5])}">${esc(c[5])}</span><div>${esc(c[2])}</div><small>${esc(c[0])} · ${esc(c[6])}</small></div>`).join("");
+  const r=inp.getBoundingClientRect();box.style.left=Math.max(8,r.left)+"px";box.style.top=(r.bottom+4)+"px";box.style.width=Math.min(Math.max(r.width,420),innerWidth-16)+"px";
+  box.style.maxHeight=Math.max(160,innerHeight-r.bottom-16)+"px";box.hidden=false;inp.setAttribute("aria-expanded","true")}
+function closeList(){box.hidden=true;if(boxIn)boxIn.setAttribute("aria-expanded","false");boxIn=null}
+box.addEventListener("mousedown",e=>{const o=e.target.closest(".opt");if(!o)return;e.preventDefault();pick(boxIn.closest("tr"),boxRes[+o.dataset.i]);closeList()});
+$("#form").addEventListener("focusin",e=>{if(e.target.classList.contains("f-nom"))openList(e.target)});
+$("#form").addEventListener("focusout",e=>{if(e.target===boxIn)setTimeout(()=>{if(document.activeElement!==boxIn)closeList()},120)});
+$("#form").addEventListener("keydown",e=>{if(e.target!==boxIn||box.hidden)return;const os=box.querySelectorAll(".opt");
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();boxAct=Math.max(0,Math.min(os.length-1,boxAct+(e.key==="ArrowDown"?1:-1)));os.forEach((o,i)=>o.classList.toggle("act",i===boxAct));os[boxAct]&&os[boxAct].scrollIntoView({block:"nearest"})}
+  else if(e.key==="Enter"&&boxAct>=0){e.preventDefault();pick(boxIn.closest("tr"),boxRes[boxAct]);closeList()}else if(e.key==="Escape")closeList()});
+$("#form").addEventListener("change",e=>{if(e.target.id==="catM"||e.target.id==="catC")closeList()});
+addEventListener("scroll",()=>{if(boxIn&&!box.hidden){const r=boxIn.getBoundingClientRect();box.style.top=(r.bottom+4)+"px";box.style.left=Math.max(8,r.left)+"px"}},{passive:true});
+
+/* ---------- Excel ---------- */
+const H1=["Datos generales",null,null,null,null,null,"1. Desabasto","2. Faltantes","3. Surtimiento: Medicamentos",null,null,null,null,null,"3. Surtimiento: Material de curación",null,null,null,null,null,"4. Diferimiento","5. Eventos afectados",null,null,null,null,"6. Insumos de respuesta a emergencias",null,null,null,null,null,null,null,null,"7 y 8. Frecuencia",null,"Firmas y registro",null,null,null,null,null,null];
+const H2=["Fecha","Entidad","Municipio","CLUES","Establecimiento","Servicio","Desabasto prioritario","Insumos faltantes anotados","(A) Claves solicitadas","(B) Claves surtidas","(C) % surtimiento B/A","(D) Claves con surtimiento completo","(E) % surtimiento completo D/B","(F) Claves surtidas por debajo del 50%","(A) Claves solicitadas","(B) Claves surtidas","(C) % surtimiento B/A","(D) Claves con surtimiento completo","(E) % surtimiento completo D/B","(F) Claves surtidas por debajo del 50%","Diferimiento o cancelación","Cirugías","Sesiones de Diálisis","Sesiones de hemodiálisis","Aplicaciones de quimioterapia","Procedimientos diagnósticos y terapéuticos","Carro de Reanimación: (A) claves necesarias","Carro de Reanimación: (B) disponibles y suficientes","Carro de Reanimación: % de abasto","Caja de Emergencia Obstétrica: (A) claves necesarias","Caja de Emergencia Obstétrica: (B) disponibles y suficientes","Caja de Emergencia Obstétrica: % de abasto","Caja de Código Infarto: (A) claves necesarias","Caja de Código Infarto: (B) disponibles y suficientes","Caja de Código Infarto: % de abasto","Frecuencia de surtimiento de medicamentos","Frecuencia de surtimiento de material de curación","Responsable del servicio","Persona supervisora","Capturó","Rol de la cuenta","Registrado","Última corrección","ID del cuestionario"];
+const HF=["Fecha","Entidad","CLUES","Establecimiento","Servicio","Grupo y prioridad","Nombre del insumo (como se anotó)","Clave","Descripción (catálogo de Insumos)","Unidad de medida","Tipo de clave","Cantidad requerida","Días en desabasto","Solicitud generada en Insumos","Capturó","ID del cuestionario"];
+const toDate=s=>{if(!s)return null;const [d,t]=s.split(" ");const [y,m,dd]=d.split("-").map(Number);const [h,mi]=(t||"0:0").split(":").map(Number);return new Date(Date.UTC(y,m-1,dd,h,mi))};
+const freq=(f,o)=>f==="Otro"?"Otro: "+o:f;
+function rowQ(r,D=toDate){const m=r.med,c=r.mat,k=x=>r.kits[x]||{};
+  return [D(r.fecha),HOSP.ent,HOSP.mun,HOSP.clues,HOSP.est,r.servicio,r.q1,r.falt.length,
+  m.A,m.B,pct(m.B,m.A),m.D,pct(m.D,m.B),m.F,c.A,c.B,pct(c.B,c.A),c.D,pct(c.D,c.B),c.F,r.q4,
+  ...EVT.map(([e])=>r.q4==="Sí"?(r.evt[e]??null):null),
+  ...KITS.flatMap(([x])=>[k(x).A??null,k(x).B??null,pct(k(x).B,k(x).A)]),
+  freq(r.f7,r.f7o),freq(r.f8,r.f8o),r.resp,r.superv,r.capturo,r.rol,D(r.registrado),D(r.correccion),r.id]}
+function rowsF(r,D=toDate){return r.falt.slice().sort((a,b)=>(a.g+a.n).localeCompare(b.g+b.n)).map(x=>{const c=catBy[x.cla];
+  return [D(r.fecha),HOSP.ent,HOSP.clues,HOSP.est,r.servicio,(x.g==="M"?"Medicamento ":"Material ")+x.n,x.nom,x.cla||null,c?c[2]:(x.desc||null),x.uni||null,x.tip||null,x.can,x.dia,x.sol||"No",r.capturo,r.id]})}
+async function api(accion,r){
+  const raw=v=>v||null;const rec=JSON.parse(JSON.stringify(r));delete rec._pend;
+  try{const res=await fetch(API,{method:"POST",body:JSON.stringify({accion,rec,q:rowQ(r,raw),f:rowsF(r,raw)})});const j=await res.json();return !!j.ok}catch(e){return false}}
+const PCOL=[11,13,17,19,29,32,35];
+let exLoad=null;
+function loadEx(){return exLoad||(exLoad=new Promise((ok,ko)=>{const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js";s.onload=ok;s.onerror=()=>{exLoad=null;ko()};document.head.appendChild(s)}))}
+const LIGHT={type:"pattern",pattern:"solid",fgColor:{argb:"FFF6E8EC"}};
+function head(ws,n){ws.getRow(n).eachCell(c=>{c.fill=LIGHT;c.font={bold:true,color:{argb:"FF1C1A19"}};c.alignment={wrapText:true,vertical:"middle"};c.border={bottom:{style:"thin",color:{argb:"FFBBBBBB"}}}})}
+async function exportX(){
+  const list=Object.values(recs).filter(r=>r.completo).sort((a,b)=>(a.fecha+a.servicio).localeCompare(b.fecha+b.servicio));
+  if(!list.length){msg("No hay cuestionarios completos para exportar.");return}
+  msg("Preparando Excel…");
+  try{await loadEx()}catch(e){msg("No se pudo cargar el generador de Excel. Revise la conexión e intente de nuevo.");return}
+  const wb=new ExcelJS.Workbook();
+  const q=wb.addWorksheet("Cuestionarios");q.addRow(H1);q.addRow(H2);
+  [[1,6],[9,14],[15,20],[22,26],[27,35],[36,37],[38,44]].forEach(([a,b])=>q.mergeCells(1,a,1,b));
+  head(q,1);head(q,2);q.getRow(2).height=48;
+  list.forEach(r=>q.addRow(rowQ(r)));
+  q.columns.forEach((c,i)=>{c.width=[5,38,36,37].includes(i+1)?40:i+1===44?38:16});
+  q.getColumn(1).numFmt="dd/mm/yyyy";[42,43].forEach(i=>q.getColumn(i).numFmt="dd/mm/yyyy hh:mm");PCOL.forEach(i=>q.getColumn(i).numFmt="0.0%");
+  q.views=[{state:"frozen",ySplit:2}];
+  const f=wb.addWorksheet("Faltantes");f.addRow(HF);head(f,1);
+  list.forEach(r=>rowsF(r).forEach(x=>f.addRow(x)));
+  f.columns.forEach((c,i)=>c.width=[4,7,9].includes(i+1)?40:16);f.getColumn(1).numFmt="dd/mm/yyyy";f.views=[{state:"frozen",ySplit:1}];
+  const buf=await wb.xlsx.writeBuffer();
+  const name=`supervision-territorial-${HOSP.clues}-${$("#fecha").value||today()}.xlsx`;
+  const blob=new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+  const dl=window.claude?await window.claude.use("downloads").catch(()=>null):null;
+  if(dl){try{await dl.save({filename:name,data:blob});msg(`Excel descargado: ${list.length} cuestionarios.`)}catch(e){msg(e&&e.code==="declined"?"Descarga cancelada.":"No se pudo descargar aquí. Abra la página en un navegador de computadora.")}}
+  else{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();msg(`Excel generado: ${list.length} cuestionarios.`)}
+}
+$("#exp").addEventListener("click",exportX);
+
+/* importar un Excel exportado por esta página o por la Herramienta (solo este hospital) */
+$("#imp").addEventListener("click",()=>$("#impf").click());
+$("#impf").addEventListener("change",async e=>{
+  const file=e.target.files[0];e.target.value="";if(!file)return;
+  try{await loadEx()}catch(x){msg("No se pudo cargar el lector de Excel.");return}
+  const wb=new ExcelJS.Workbook();try{await wb.xlsx.load(await file.arrayBuffer())}catch(x){msg("El archivo no se pudo leer.");return}
+  const q=wb.getWorksheet("Cuestionarios"),f=wb.getWorksheet("Faltantes");if(!q){msg("El archivo no tiene la hoja Cuestionarios.");return}
+  const v=c=>{c=c&&c.value!=null?c.value:null;if(c&&typeof c==="object"&&!(c instanceof Date))c=c.result??c.text??null;return c};
+  const ds=d=>d instanceof Date?d.toISOString().slice(0,10):(d?String(d).slice(0,10):"");
+  const dt=d=>d instanceof Date?d.toISOString().slice(0,16).replace("T"," "):null;
+  const unf=s=>{s=s||"";return s.startsWith("Otro: ")?["Otro",s.slice(6)]:[s,""]};
+  let n=0;
+  for(let i=3;i<=q.rowCount;i++){const g=j=>v(q.getRow(i).getCell(j));if(g(4)!==HOSP.clues||!SERV.includes(g(6)))continue;const id=String(g(44)||uid());
+    const [f7,f7o]=unf(g(36)),[f8,f8o]=unf(g(37));
+    const r={id,servicio:g(6),fecha:ds(g(1)),q1:g(7)||"",falt:[],med:{A:g(9),B:g(10),D:g(12),F:g(14)},mat:{A:g(15),B:g(16),D:g(18),F:g(20)},q4:g(21)||"",evt:{},kits:{},f7,f7o,f8,f8o,resp:g(38)||"",superv:g(39)||"",capturo:g(40)||"",rol:g(41)||"",registrado:dt(g(42)),correccion:dt(g(43)),completo:true};
+    EVT.forEach(([k],j)=>r.evt[k]=g(22+j));KITS.forEach(([k],j)=>r.kits[k]={A:g(27+j*3),B:g(28+j*3)});
+    if(f)for(let k=2;k<=f.rowCount;k++){const h=j=>v(f.getRow(k).getCell(j));if(String(h(16))!==id)continue;const gp=String(h(6)||"").split(" ");
+      r.falt.push({g:gp[0]==="Medicamento"?"M":"C",n:+gp[1]||1,nom:h(7)||"",cla:h(8)||"",desc:h(9)||"",uni:h(10)||"",tip:h(11)||"",can:h(12),dia:h(13),sol:h(14)||"No"})}
+    await store(r,true);n++}
+  renderCards();renderForm();msg(n?`Se importaron ${n} cuestionarios del HGR Reynosa.`:"El archivo no tiene cuestionarios de este hospital.");
+});
+
+/* ---------- arranque ---------- */
+lsLoad();prefs();$("#fecha").value=today();renderCards();
+async function sync(){
+  msg("Conectando con la hoja de Google…");
+  try{const j=await fetch(API).then(r=>r.json());if(!j.ok)throw 0;
+    const o={};j.recs.forEach(r=>o[r.id]=r);const pend=Object.values(recs).filter(r=>r._pend);
+    pend.forEach(r=>o[r.id]=r);recs=o;lsSave();renderCards();if(cur&&!document.querySelector("#form :focus"))renderForm();
+    for(const r of pend){if(await api("guardar",r)){delete recs[r.id]._pend;lsSave()}}
+    msg("Conectado con Google Sheets: cada cuestionario guardado se envía a la hoja y avisa por correo.")}
+  catch(e){msg("No se pudo conectar con la hoja de Google. Lo que guarde quedará en este equipo y se enviará después.")}}
+if(API)sync();
+else if(window.claude)window.claude.use("db").then(d=>{if(!d)return;db=d;
+  let first=true;
+  db.collection("cuestionarios").onSnapshot(snap=>{if(snap.metadata&&snap.metadata.fromCache&&!snap.docs.length)return;
+    const o={};snap.docs.forEach(x=>o[x.id]=JSON.parse(JSON.stringify(x.data())));
+    if(first){first=false;for(const r of Object.values(recs))if(!o[r.id]){o[r.id]=r;db.doc("cuestionarios/"+r.id).set(r).catch(()=>{})}}
+    recs=o;lsSave();renderCards();
+    if(cur&&!document.querySelector("#form :focus"))renderForm();msg("Conectado: los cuestionarios se comparten con quien abra esta página.")},()=>{});
+}).catch(()=>{});
+}
+</script>
+</body>
+</html>
